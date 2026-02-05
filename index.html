@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sifir Master: Laporan Kelas</title>
+    <style>
+        /* --- GAYA VISUAL (CSS) --- */
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        
+        .container {
+            background: white;
+            max-width: 1000px;
+            margin: 0 auto;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            padding-bottom: 20px;
+        }
+
+        /* Navigasi & Input Section */
+        .nav-sifir { display: flex; background: #333; padding: 5px; overflow-x: auto; }
+        .btn-tab { flex: 1; padding: 15px; background: none; border: none; color: #bbb; font-weight: bold; font-size: 18px; cursor: pointer; transition: 0.3s; }
+        .btn-tab.aktif { background: #2563eb; color: white; }
+
+        .input-section { padding: 20px; background: #eef2ff; border-bottom: 2px solid #dae1e7; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        textarea { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; min-height: 40px; font-family: inherit; }
+        .btn-add { background: #10b981; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; height: 100%; }
+
+        /* Dropdowns */
+        .setting-group select { padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
+
+        /* JADUAL KELAS */
+        .table-container { overflow-x: auto; padding: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { background: #f8fafc; padding: 12px; text-align: center; border-bottom: 2px solid #ddd; position: sticky; top: 0; }
+        td { padding: 8px; border-bottom: 1px solid #eee; text-align: center; vertical-align: middle; }
+        td.col-nama { text-align: left; font-weight: 600; min-width: 150px; }
+
+        /* KOTAK MARKAH DIBESARKAN (UPDATED) */
+        .score-box { 
+            display: inline-block; 
+            width: 28px; /* DIBESARKAN */
+            height: 28px; /* DIBESARKAN */
+            line-height: 28px; /* DIBESARKAN */
+            margin: 2px; 
+            background-color: #fee2e2; 
+            color: #b91c1c; 
+            border: 1px solid #fca5a5; 
+            border-radius: 4px; 
+            font-size: 14px; /* DIBESARKAN */
+            font-weight: bold; 
+            cursor: pointer; 
+            user-select: none; 
+        }
+        .score-box.lulus { background-color: #dcfce7; color: #15803d; border-color: #86efac; }
+        
+        .badge { padding: 5px 10px; border-radius: 15px; font-size: 12px; font-weight: bold; }
+        .badge-fail { background: #fee2e2; color: red; }
+        .badge-pass { background: #dcfce7; color: green; }
+        .btn-del { background: none; border: none; color: #ccc; cursor: pointer; font-size: 18px; }
+
+        /* Pelaporan */
+        #reportArea { border: 1px solid #ddd; padding: 15px; background: #f9f9f9; margin-top: 15px; border-radius: 5px; text-align: left; }
+        .summary-box { padding: 10px; margin-bottom: 15px; background: #e6f7ff; border-radius: 5px; text-align: center; font-weight: bold; }
+        
+        /* CONTAINER KHAS UTK SKROL LAPORAN */
+        .report-scroll-container { overflow-x: auto; margin-top: 10px; }
+        .report-table { width: 100%; min-width: 800px; border-collapse: collapse; }
+        .report-table th, .report-table td { border: 1px solid #bbb; padding: 8px; font-size: 13px; text-align: center; }
+        .report-table th { background: #333; color: white; }
+        .report-table tfoot td { font-weight: bold; background: #e0e0e0; }
+
+        /* TEXTAREA TERSEMBUNYI UNTUK SALINAN MUDAH */
+        #reportTextarea {
+            position: absolute;
+            left: -9999px;
+            width: 1px;
+            height: 1px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="nav-sifir" id="tabArea"></div>
+
+    <div style="padding: 15px;">
+        <h2 style="margin:0;">Bijak Sifir: Sifir <span id="labelSifir">1</span></h2>
+    </div>
+
+    <div class="input-section">
+        <div class="setting-group" style="margin-right: 20px;">
+            <label style="font-weight:bold;">Kelas:</label>
+            <select id="selectKelas" onchange="simpanSetting()">
+                <option value="BRILLIANT">BRILLIANT</option>
+                <option value="EXCELLENT">EXCELLENT</option>
+                <option value="INTELLIGENT">INTELLIGENT</option>
+            </select>
+            <label style="font-weight:bold; margin-left: 15px;">Tahun:</label>
+            <select id="selectTahun" onchange="simpanSetting()">
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+            </select>
+        </div>
+        
+        <div style="flex:1;">
+            <textarea id="inputNama" placeholder="Tambah senarai nama (Satu nama satu baris)"></textarea>
+        </div>
+        <button class="btn-add" onclick="tambahMurid()">+ MASUKKAN SENARAI</button>
+    </div>
+
+    <div style="padding: 0 15px;">
+        <div class="summary-box" id="summarySifir"></div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 5%;">#</th>
+                    <th style="text-align:left;">Nama Murid</th>
+                    <th>Tanda Penguasaan (1-9)</th>
+                    <th>Status</th>
+                    <th>Padam</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyKelas">
+                </tbody>
+        </table>
+    </div>
+    
+    <div style="text-align: center; margin-top: 20px; padding: 0 15px;">
+        <button class="btn-simpan" style="background:#555;" onclick="janaLaporanKeseluruhan()">JANA LAPORAN KESELURUHAN (1-9)</button>
+        
+        <div id="reportArea" style="display:none;">
+            <button onclick="salinLaporan()" style="background:#007bff; color:white; padding:10px 20px; border:none; border-radius:5px; margin-top:10px; cursor:pointer;">
+                SALIN LAPORAN KE CLIPBOARD
+            </button>
+            <p style="font-size:12px; margin-top:5px; color:gray;">(Jika salinan automatik gagal, sila tekan **CTRL+C** selepas arahan muncul)</p>
+
+            <div class="report-scroll-container">
+                <table class="report-table" id="jadualExport">
+                    </table>
+            </div>
+            
+            <textarea id="reportTextarea"></textarea>
+
+        </div>
+    </div>
+    <div style="text-align: center; margin-top: 20px;">
+        <button onclick="resetSemua()" style="background:none; border:1px solid red; color:red; padding:5px 10px; border-radius:5px; cursor:pointer;">⚠️ Padam Semua Data Kelas & Murid</button>
+    </div>
+</div>
+
+<div style="text-align: center; margin-top: 30px; font-size: 12px; color: #777;">
+    Powered By GB Akbar @2025 Hak Cipta Terpelihara.
+</div>
+
+<script>
+    // --- DATA & TETAPAN AWAL ---
+    let sifirSemasa = "1";
+    let dataKelas = JSON.parse(localStorage.getItem('dataKelasMaster')) || [];
+    let settings = JSON.parse(localStorage.getItem('settingsMaster')) || { kelas: 'BRILLIANT', tahun: '1' };
+
+    // 1. MULA APLIKASI
+    window.onload = function() {
+        muatSetting();
+        janaTab();
+        tukarSifir(settings.terakhirSifir || '1');
+    };
+
+    // [FUNGSI-FUNGSI UTAMA SAMA SEPERTI SEBELUM INI...]
+
+    function muatSetting() {
+        document.getElementById('selectKelas').value = settings.kelas;
+        document.getElementById('selectTahun').value = settings.tahun;
+    }
+
+    function simpanSetting() {
+        settings.kelas = document.getElementById('selectKelas').value;
+        settings.tahun = document.getElementById('selectTahun').value;
+        settings.terakhirSifir = sifirSemasa; 
+        localStorage.setItem('settingsMaster', JSON.stringify(settings));
+    }
+
+    function janaTab() {
+        const area = document.getElementById('tabArea');
+        let html = '';
+        for(let i=1; i<=9; i++) {
+            let active = (i == sifirSemasa) ? 'aktif' : '';
+            html += `<button class="btn-tab ${active}" onclick="tukarSifir('${i}')" id="btn${i}">${i}</button>`;
+        }
+        area.innerHTML = html;
+    }
+
+    function tukarSifir(nombor) {
+        sifirSemasa = nombor;
+        document.getElementById('labelSifir').innerText = nombor;
+        
+        let tabs = document.getElementsByClassName('btn-tab');
+        for(let t of tabs) t.classList.remove('aktif');
+        document.getElementById('btn'+nombor).classList.add('aktif');
+
+        simpanSetting(); 
+        paparJadual();
+        
+        document.getElementById('reportArea').style.display = 'none';
+    }
+
+    function tambahMurid() {
+        let tekstInput = document.getElementById('inputNama').value;
+        if(!tekstInput.trim()) { alert("Sila masukkan nama!"); return; }
+
+        let senaraiNama = tekstInput.split('\n');
+
+        senaraiNama.forEach(nama => {
+            nama = nama.trim();
+            if(nama !== "") {
+                dataKelas.push({
+                    id: Date.now() + Math.random(),
+                    nama: nama,
+                    markah: {} 
+                });
+            }
+        });
+
+        simpanDanPapar();
+        document.getElementById('inputNama').value = ""; 
+    }
+
+    function paparJadual() {
+        const tbody = document.getElementById('tbodyKelas');
+        tbody.innerHTML = "";
+        let kuasaiCount = 0;
+        let belumCount = 0;
+
+        if(dataKelas.length === 0) {
+            tbody.innerHTML = "<tr><td colspan='5' style='color:gray; padding:20px;'>Tiada murid. Sila tambah nama di atas.</td></tr>";
+            document.getElementById('summarySifir').innerHTML = `Tiada data murid untuk dianalisis.`;
+            return;
+        }
+
+        dataKelas.forEach((murid, index) => {
+            if(!murid.markah[sifirSemasa]) {
+                murid.markah[sifirSemasa] = [0,0,0,0,0,0,0,0,0]; 
+            }
+            let skorSifirIni = murid.markah[sifirSemasa];
+
+            let jumlahHijau = skorSifirIni.filter(x => x === 1).length;
+            let isLulus = (jumlahHijau === 9);
+            
+            if(isLulus) { kuasaiCount++; } else { belumCount++; }
+
+            let statusBadge = isLulus 
+                ? `<span class="badge badge-pass">KUASAI ${jumlahHijau}/9 ✅</span>` 
+                : `<span class="badge badge-fail">BELUM ${jumlahHijau}/9 ❌</span>`;
+
+            let kotakHTML = "";
+            skorSifirIni.forEach((val, kIndex) => {
+                let cssClass = (val === 1) ? "score-box lulus" : "score-box";
+                let soalan = (kIndex + 1); 
+                kotakHTML += `<div class="${cssClass}" onclick="tukarMarkah(${index}, ${kIndex})">${soalan}</div>`;
+            });
+
+            let row = `
+                <tr>
+                    <td style="color:#888;">${index + 1}</td>
+                    <td class="col-nama">${murid.nama}</td>
+                    <td>${kotakHTML}</td>
+                    <td>${statusBadge}</td>
+                    <td><button class="btn-del" onclick="padamMurid(${index})">&times;</button></td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+
+        document.getElementById('summarySifir').innerHTML = 
+            `Status Sifir ${sifirSemasa}: &nbsp; 🟢 Kuasai: ${kuasaiCount} orang &nbsp; | &nbsp; 🔴 Belum: ${belumCount} orang.`;
+    }
+
+    function tukarMarkah(indexMurid, indexSoalan) {
+        let valSemasa = dataKelas[indexMurid].markah[sifirSemasa][indexSoalan];
+        dataKelas[indexMurid].markah[sifirSemasa][indexSoalan] = (valSemasa === 0) ? 1 : 0;
+        simpanDanPapar();
+    }
+
+    function padamMurid(index) {
+        if(confirm("Padam nama " + dataKelas[index].nama + "? (Markah semua sifir akan hilang)")) {
+            dataKelas.splice(index, 1);
+            simpanDanPapar();
+        }
+    }
+    
+    // --- FUNGSI PELAPORAN KESELURUHAN ---
+
+    function janaLaporanKeseluruhan() {
+        document.getElementById('reportArea').style.display = 'block';
+        const tbody = document.getElementById('jadualExport');
+        let reportText = ""; 
+        let totalStudentsMasteredAll = 0; // Total students who mastered ALL 9 Sifir tables
+
+        // 1. Bina Header Jadual HTML & Teks
+        let html = `
+            <thead>
+                <tr>
+                    <th colspan="11" style="background:#555;">LAPORAN PENGUASAAN SIFIR 1-9 (Tahun ${settings.tahun} - Kelas ${settings.kelas})</th>
+                </tr>
+                <tr>
+                    <th>#</th>
+                    <th>Nama Murid</th>
+        `;
+        reportText += `LAPORAN SIFIR 1-9 | Tahun ${settings.tahun} | Kelas ${settings.kelas}\n\n`;
+        reportText += `No.\tNama Murid\t`;
+
+        for(let s=1; s<=9; s++) { 
+            html += `<th>S${s}</th>`;
+            reportText += `S${s}\t`;
+        }
+        html += `
+            <th>Jml. Kuasai</th>
+            </tr>
+            </thead>
+            <tbody>
+        `;
+        reportText += `Jml. Kuasai\n`;
+
+
+        // 2. Bina Isi Jadual HTML & Teks
+        dataKelas.forEach((murid, index) => {
+            let totalMastery = 0;
+            html += `<tr><td>${index + 1}</td><td style="text-align:left;">${murid.nama}</td>`;
+            reportText += `${index + 1}\t${murid.nama}\t`;
+
+            for(let s=1; s<=9; s++) {
+                let skor = murid.markah[s] || [0,0,0,0,0,0,0,0,0];
+                let jumlahHijau = skor.filter(x => x === 1).length;
+                let isMastered = (jumlahHijau === 9);
+
+                if (isMastered) { totalMastery++; }
+
+                let statusTeks = isMastered ? '✅' : '❌';
+                let style = isMastered ? 'background:#dcfce7;' : 'background:#fee2e2;';
+                
+                html += `<td style="${style}">${statusTeks} (${jumlahHijau}/9)</td>`;
+                reportText += `${statusTeks} (${jumlahHijau}/9)\t`;
+            }
+
+            html += `<td>${totalMastery} / 9</td></tr>`;
+            reportText += `${totalMastery} / 9\n`;
+            
+            if (totalMastery === 9) { 
+                totalStudentsMasteredAll++; 
+            }
+        });
+
+        // KIRA HASIL UTAMA UNTUK DISPLAY
+        let resultDisplay = `${totalStudentsMasteredAll} / 9`; 
+        
+        // 3. Tambah Footer Jadual (TFOOT)
+        html += `
+            </tbody>
+            <tfoot> 
+                <tr>
+                    <td colspan="10" style="text-align:right;">Jumlah Keseluruhan sifir kuasai:</td>
+                    <td>${resultDisplay}</td>
+                </tr>
+            </tfoot>
+        `;
+        
+        // 4. Kemaskini Teks untuk Salinan
+        reportText += `\nJumlah Keseluruhan sifir kuasai:\t\t\t\t\t\t\t\t\t\t${resultDisplay}\n`;
+        
+        tbody.innerHTML = html;
+        document.getElementById('reportTextarea').value = reportText;
+    }
+
+    // --- FUNGSI SALIN LAPORAN (FIXED) ---
+    async function salinLaporan() {
+        const textarea = document.getElementById('reportTextarea');
+        
+        textarea.style.position = 'static'; 
+        textarea.select();
+        textarea.setSelectionRange(0, 99999); 
+
+        try {
+            await navigator.clipboard.writeText(textarea.value);
+            alert("Laporan berjaya disalin! Sila tampal di platform yang dikehendaki.");
+        } catch (err) {
+            try {
+                document.execCommand('copy');
+                alert("Laporan berjaya disalin! Sila tampal di platform yang dikehendaki.");
+            } catch (execErr) {
+                alert("Gagal menyalin secara automatik. Sila tekan **CTRL+C** (atau **COMMAND+C** jika Mac) sekarang untuk menyalin teks yang telah dipilih.");
+            }
+        }
+        
+        textarea.style.position = 'absolute';
+        textarea.style.left = '-9999px';
+    }
+
+    function simpanDanPapar() {
+        localStorage.setItem('dataKelasMaster', JSON.stringify(dataKelas));
+        paparJadual();
+    }
+
+    function resetSemua() {
+        if(confirm("AMARAN: Semua nama dan markah akan hilang! Pasti?")) {
+            localStorage.removeItem('dataKelasMaster');
+            dataKelas = [];
+            paparJadual();
+        }
+    }
+</script>
+
+</body>
+</html>
